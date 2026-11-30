@@ -124,21 +124,41 @@ async function besideFirstGroup() {
   return vscode.ViewColumn.Beside;
 }
 
-// The missing side of an added / deleted file is an empty document: git has no such revision.
+// git's own test: a NUL in the first 8000 bytes. Read through the file / git file system providers;
+// a scheme without one (another worktree's text provider) counts as text.
+async function isBinary(uri) {
+  try {
+    const bytes = await vscode.workspace.fs.readFile(uri);
+    return bytes.subarray(0, 8000).includes(0);
+  } catch (err) {
+    log.info(`[commitFiles] binary check skipped for ${uri.toString()}: ${err.message}`);
+    return false;
+  }
+}
+
+// The missing side of an added / deleted file is an empty document: git has no such revision. A binary file
+// (image...) can't be diffed against that text document: it opens alone, in its own editor (Image Preview...).
 async function openDiff(git, repo, file) {
+  const where = file.worktree ? `${path.basename(file.worktree)}: ` : '';
+  const labels = where + [file.left, file.right].filter(Boolean).map(sideLabel).join(' ↔ ');
+  const existing = !file.left || !file.right ? sideUri(git, repo, file, file.left || file.right) : null;
+  if (existing && (await isBinary(existing))) {
+    log.info(`[commitFiles] open binary ${file.path} (${labels}): no diff against an empty side`);
+    await vscode.commands.executeCommand('vscode.open', existing, { preview: true, viewColumn: await besideFirstGroup() });
+    return;
+  }
   const empty = vscode.Uri.from({ scheme: EMPTY_SCHEME, path: `/${file.path}` });
   const left = file.left ? sideUri(git, repo, file, file.left) : empty;
   const right = file.right ? sideUri(git, repo, file, file.right) : empty;
-  const where = file.worktree ? `${path.basename(file.worktree)}: ` : '';
-  const labels = where + [file.left, file.right].filter(Boolean).map(sideLabel).join(' ↔ ');
   log.info(`[commitFiles] open diff ${file.path} (${labels})`);
   await vscode.commands.executeCommand('vscode.diff', left, right, `${path.posix.basename(file.path)} (${labels})`, { preview: true, viewColumn: await besideFirstGroup() });
 }
 
+// vscode.open, not showTextDocument: it picks the file's editor (Image Preview for a PNG) instead of forcing text.
 async function openFile(git, repo, file) {
   if (!file.right) return;
   log.info(`[commitFiles] open ${file.worktree ? `${file.worktree}: ` : ''}${file.path} @ ${sideLabel(file.right)}`);
-  await vscode.window.showTextDocument(sideUri(git, repo, file, file.right), { preview: true, viewColumn: await besideFirstGroup() });
+  await vscode.commands.executeCommand('vscode.open', sideUri(git, repo, file, file.right), { preview: true, viewColumn: await besideFirstGroup() });
 }
 
 function registerEmptyDocuments(context) {
