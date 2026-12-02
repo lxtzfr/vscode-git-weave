@@ -4,6 +4,8 @@ Git Weave: a VS Code extension, Source Control and commit graph side by side (pl
 build; the webview pages are `media/`). Unrelated workspace helpers (Unity...) go in LXTZFR Toolbox
 (github.com/lxtzfr/vscode-toolbox), not here.
 
+- `docs/` is the showcase page (GitHub Pages, gitweave.lxtz.fr, outside Git LFS), not documentation;
+  `scripts/screenshots.sh` retakes its screenshots (Windows), after a UI change they show.
 - Ids are prefixed `gitWeave.` (commands, views, context keys, workspaceState); every command used in a menu or a
   webview button is declared in `package.json` `contributes.commands`.
 

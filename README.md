@@ -45,7 +45,7 @@ From the Extensions view: search **Git Weave**, or **Install from VSIX…** with
 - **Run Extension** (F5) opens a window with this checkout's extension.
 - `scripts/demo-repo.sh`: a demo workspace to test on (`../../git-weave-demo`: two repositories, branches, tags, a
   stash, a worktree, changes in progress); `scripts/demo-clear.sh` deletes it.
-- The showcase page and its screenshots live on the `gh-pages` branch: `tools/screenshots.sh` there takes them again.
+- `docs/` is the showcase page, published by GitHub Pages; `scripts/screenshots.sh` takes its screenshots again.
 
 ## License
 

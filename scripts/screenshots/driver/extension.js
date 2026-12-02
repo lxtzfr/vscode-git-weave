@@ -1,4 +1,4 @@
-// Loaded next to Git Weave by tools/screenshots.sh only (GIT_WEAVE_SHOTS set): lays out the window, plays the
+// Loaded next to Git Weave by scripts/screenshots.sh only (GIT_WEAVE_SHOTS set): lays out the window, plays the
 // scenes, captures each through window.ps1, then quits VS Code. Does nothing in a normal window.
 const vscode = require('vscode');
 const path = require('path');
