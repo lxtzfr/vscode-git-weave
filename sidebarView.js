@@ -54,6 +54,8 @@ class SidebarView {
       scripts: ['files.js', 'workingTree.js', 'worktrees.js', 'stashes.js', 'sidebar.js'],
     });
     view.webview.onDidReceiveMessage((msg) => this.onMessage(msg));
+    // load() skips a hidden view: one shown again without its page reloaded would keep the old state.
+    view.onDidChangeVisibility(() => view.visible && this.load());
     // Hidden views are not kept alive: the page reloads and sends 'ready' when shown again.
     view.onDidDispose(() => {
       log.info('[sidebar] disposed');

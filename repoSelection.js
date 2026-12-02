@@ -1,10 +1,11 @@
 const vscode = require('vscode');
 const { log } = require('./logger');
 const { getFocusedRepository, repoName, sortedRepositories, onRepositoriesChange } = require('./gitRepos');
+const { watchGitDirs } = require('./gitWatch');
 
 // workspaceState key: roots of the repositories checked in the sidebar's selector
 const REPOS_KEY = 'gitWeave.repos';
-// Repository state fires on every file save: coalesce into one reload.
+// Repository state and the refs watcher fire in bursts (every file save, a fetch): coalesce into one reload.
 const RELOAD_DELAY_MS = 300;
 
 // The repositories the sidebar and the graph show together (WebStorm's multi-root log): checked in the
@@ -17,12 +18,16 @@ class RepoSelection {
     this.emitter = new vscode.EventEmitter();
     this.onDidChange = this.emitter.event;
     let timer;
+    const reload = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => this.emitter.fire(), RELOAD_DELAY_MS);
+    };
     this.disposables = [
       this.emitter,
-      onRepositoriesChange(git, () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => this.emitter.fire(), RELOAD_DELAY_MS);
-      }),
+      onRepositoriesChange(git, reload),
+      watchGitDirs(git, reload),
+      // Back from a terminal or another app: whatever no event reported (another worktree's changes) is caught up.
+      vscode.window.onDidChangeWindowState((state) => state.focused && reload()),
       { dispose: () => clearTimeout(timer) },
     ];
   }
