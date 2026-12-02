@@ -44,13 +44,15 @@ cat >"$PROFILE/data/User/settings.json" <<'EOF'
 EOF
 
 echo "[shots] VS Code on $DEMO/workspace, screenshots to $OUT"
+touch "$PROFILE/started"
 win() { cygpath -w "$1"; }
 GIT_WEAVE_SHOTS="$(win "$OUT")" code --wait --new-window --skip-welcome --skip-release-notes --disable-workspace-trust \
   --user-data-dir "$(win "$PROFILE/data")" --extensions-dir "$(win "$PROFILE/extensions")" \
   --extensionDevelopmentPath "$(win "$REPO")" --extensionDevelopmentPath "$(win "$HERE/driver")" \
   "$(win "$DEMO/workspace")"
-# VS Code exits 0 even when the driver never ran: its Output channel "Git Weave Shots" says why.
-if ! ls "$OUT"/overview.png >/dev/null 2>&1 || [ "$OUT/overview.png" -ot "$PROFILE/data/User/settings.json" ]; then
+# VS Code exits 0 even when the driver never ran: its Output channel "Git Weave Shots" says why. Not compared with
+# settings.json: the driver rewrites it (the light theme).
+if [ ! "$OUT/overview.png" -nt "$PROFILE/started" ]; then
   echo "[shots] no new screenshot: see $PROFILE/data/logs" >&2
   exit 1
 fi

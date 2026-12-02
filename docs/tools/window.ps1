@@ -86,7 +86,10 @@ switch ($Action) {
     $rect = New-Object System.Drawing.Rectangle ($f.Left - $w.Left), ($f.Top - $w.Top), ($f.Right - $f.Left), ($f.Bottom - $f.Top)
     if ($Crop) {
       $c = $Crop.Split(',') | ForEach-Object { [int]$_ }
-      $rect = New-Object System.Drawing.Rectangle ($rect.X + $c[0]), ($rect.Y + $c[1]), $c[2], $c[3]
+      # Clamped to the frame: the window's visible size is a few pixels short of the one asked.
+      $cw = [Math]::Min($c[2], $rect.Width - $c[0])
+      $ch = [Math]::Min($c[3], $rect.Height - $c[1])
+      $rect = New-Object System.Drawing.Rectangle ($rect.X + $c[0]), ($rect.Y + $c[1]), $cw, $ch
     }
     $shot = $full.Clone($rect, $full.PixelFormat)
     $shot.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
