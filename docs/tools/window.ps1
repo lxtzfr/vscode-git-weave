@@ -1,14 +1,18 @@
 # The screenshot driver's hands on the VS Code window (driver/extension.js): its main process' biggest visible window.
 #   window.ps1 -ProcessId <pid> -Action resize -Width 1600 -Height 1000
-#   window.ps1 -ProcessId <pid> -Action click -X 900 -Y 120          (pixels from the window's top left)
+#   window.ps1 -ProcessId <pid> -Action click -X 900 -Y 120 [-Modifier shift|ctrl]   (pixels from the window's top left)
+#   window.ps1 -ProcessId <pid> -Action drag -X 1125 -Y 400 -ToX 960 -ToY 400
 #   window.ps1 -ProcessId <pid> -Action capture -Out a.png [-Crop "x,y,w,h"]
 param(
   [Parameter(Mandatory)][int]$ProcessId,
-  [Parameter(Mandatory)][ValidateSet('resize', 'click', 'capture')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('resize', 'click', 'drag', 'capture')][string]$Action,
   [int]$Width = 1600,
   [int]$Height = 1000,
   [int]$X,
   [int]$Y,
+  [int]$ToX,
+  [int]$ToY,
+  [ValidateSet('', 'shift', 'ctrl')][string]$Modifier = '',
   [string]$Out,
   [string]$Crop
 )
@@ -29,6 +33,7 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint f, IntPtr e);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
@@ -53,6 +58,15 @@ public static class Win {
 $hwnd = [Win]::Find($ProcessId)
 if ($hwnd -eq [IntPtr]::Zero) { throw "no visible window for process $ProcessId" }
 
+# Windows refuses SetForegroundWindow to a background process unless a key was just pressed: a Shift tap first
+# (not Alt: VS Code would focus its menu bar, which swallows the next click).
+function Set-Front {
+  [Win]::keybd_event(0x10, 0, 0, [IntPtr]::Zero)
+  [Win]::keybd_event(0x10, 0, 2, [IntPtr]::Zero)
+  [Win]::SetForegroundWindow($hwnd) | Out-Null
+  Start-Sleep -Milliseconds 150
+}
+
 # The visible frame, without the invisible resize borders GetWindowRect includes.
 function Get-Frame {
   $r = New-Object Win+RECT
@@ -64,15 +78,31 @@ switch ($Action) {
   'resize' {
     [Win]::ShowWindow($hwnd, 9) | Out-Null # restore if maximized
     [Win]::SetWindowPos($hwnd, [IntPtr]::Zero, 40, 40, $Width, $Height, 0x0040) | Out-Null
-    [Win]::SetForegroundWindow($hwnd) | Out-Null
+    Set-Front
   }
   'click' {
     $f = Get-Frame
-    [Win]::SetForegroundWindow($hwnd) | Out-Null
+    $vk = @{ shift = 0x10; ctrl = 0x11 }[$Modifier]
+    Set-Front
+    if ($vk) { [Win]::keybd_event($vk, 0, 0, [IntPtr]::Zero) }
     [Win]::SetCursorPos($f.Left + $X, $f.Top + $Y) | Out-Null
     [Win]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero) # left down
     [Win]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero) # left up
+    if ($vk) { [Win]::keybd_event($vk, 0, 2, [IntPtr]::Zero) } # key up
     [Win]::SetCursorPos($f.Right + 50, $f.Bottom + 50) | Out-Null # no hover effect in the shots
+  }
+  'drag' {
+    $f = Get-Frame
+    Set-Front
+    [Win]::SetCursorPos($f.Left + $X, $f.Top + $Y) | Out-Null
+    [Win]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)
+    # In steps: the page follows mousemove events, a jump would be one move it may miss.
+    for ($i = 1; $i -le 10; $i++) {
+      [Win]::SetCursorPos($f.Left + $X + ($ToX - $X) * $i / 10, $f.Top + $Y + ($ToY - $Y) * $i / 10) | Out-Null
+      Start-Sleep -Milliseconds 30
+    }
+    [Win]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
+    [Win]::SetCursorPos($f.Right + 50, $f.Bottom + 50) | Out-Null
   }
   'capture' {
     $w = New-Object Win+RECT
