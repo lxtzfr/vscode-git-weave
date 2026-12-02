@@ -1,0 +1,80 @@
+// Loaded next to Git Weave by tools/screenshots.sh only (GIT_WEAVE_SHOTS set): lays out the window, plays the
+// scenes, captures each through window.ps1, then quits VS Code. Does nothing in a normal window.
+const vscode = require('vscode');
+const path = require('path');
+const { execFile } = require('child_process');
+
+const WIDTH = 1600;
+const HEIGHT = 1000;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const run = (command, ...args) => Promise.resolve(vscode.commands.executeCommand(command, ...args)).catch((err) => log(`${command} failed: ${err.message}`));
+let out;
+const log = (line) => out.appendLine(`[shots] ${line}`);
+
+// The window belongs to VS Code's main process, the extension host's parent.
+function win(action, args = {}) {
+  const ps = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, '..', 'window.ps1'), '-ProcessId', String(process.ppid), '-Action', action];
+  for (const [k, v] of Object.entries(args)) ps.push(`-${k}`, String(v));
+  return new Promise((resolve, reject) =>
+    execFile('powershell.exe', ps, { windowsHide: true }, (err, stdout, stderr) => {
+      if (err) return reject(new Error(stderr || err.message));
+      log(stdout.trim() || action);
+      resolve();
+    })
+  );
+}
+
+const capture = (name, crop) => win('capture', { Out: path.join(process.env.GIT_WEAVE_SHOTS, `${name}.png`), ...(crop && { Crop: crop.join(',') }) });
+
+async function clean() {
+  await run('notifications.clearAll');
+  await run('workbench.action.closePanel');
+  await run('workbench.action.closeAuxiliaryBar');
+  await sleep(500);
+}
+
+// Each scene: what to show, then its captures. Coordinates in pixels of the WIDTH x HEIGHT window.
+async function scenes() {
+  await win('resize', { Width: WIDTH, Height: HEIGHT });
+  await sleep(1500);
+  await run('workbench.view.extension.gitWeave');
+  await run('gitWeave.graph.open');
+  await sleep(5000); // repositories discovered, graph and sidebar loaded
+  await clean();
+
+  await capture('overview');
+  await capture('sidebar', [0, 0, 560, HEIGHT]);
+
+  // A commit selected: its files and details on the right.
+  await win('click', { X: 900, Y: 190 });
+  await sleep(1500);
+  await clean();
+  await capture('graph-selected');
+
+  await run('workbench.action.closeSidebar');
+  await sleep(1000);
+  await capture('graph');
+
+  await vscode.workspace.getConfiguration('workbench').update('colorTheme', 'Default Light Modern', vscode.ConfigurationTarget.Global);
+  await run('workbench.view.extension.gitWeave');
+  await sleep(2000);
+  await clean();
+  await capture('overview-light');
+}
+
+async function activate() {
+  if (!process.env.GIT_WEAVE_SHOTS) return;
+  out = vscode.window.createOutputChannel('Git Weave Shots');
+  log(`to ${process.env.GIT_WEAVE_SHOTS}, main process ${process.ppid}`);
+  try {
+    await sleep(3000); // the workbench restored
+    await scenes();
+    log('done');
+  } catch (err) {
+    log(`failed: ${err.message}`);
+  }
+  await run('workbench.action.quit');
+}
+
+module.exports = { activate, deactivate() {} };

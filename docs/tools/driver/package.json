@@ -1,0 +1,15 @@
+{
+  "name": "git-weave-screenshots",
+  "displayName": "Git Weave Screenshots",
+  "description": "Plays the showcase scenes in a VS Code launched by tools/screenshots.sh and captures them.",
+  "version": "0.0.1",
+  "publisher": "lxtzfr",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ]
+}
