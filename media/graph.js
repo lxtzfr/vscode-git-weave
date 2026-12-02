@@ -12,7 +12,7 @@
   const CURVE_R = ROW_H / 2;
   const NODE_R = 4;
   const OVERSCAN = 15;
-  const SIDE_WIDTH = 360; // right pane, until the user drags its splitter
+  const SIDE_WIDTH = 480; // right pane, until the user drags its splitter
 
   // Repository: only when several are shown (WebStorm's root column), a color per repository.
   const COLUMNS = [

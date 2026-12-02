@@ -23,7 +23,7 @@ body {
 
 #side {
   flex: none;
-  width: var(--side-width, 360px);
+  width: var(--side-width, 480px);
   display: flex;
   flex-direction: column;
   min-height: 0;
