@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Git Weave: Source Control and commit graph for VS Code</title>
+<meta name="description" content="A VS Code extension that puts Source Control and a commit graph side by side: several repositories together, branches, worktrees and stashes one click away.">
+<meta property="og:title" content="Git Weave for VS Code">
+<meta property="og:description" content="Source Control and a commit graph side by side, several repositories together.">
+<meta property="og:image" content="screenshots/graph.png">
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #171a23;
+    --line: #262a36;
+    --text: #e6e8ee;
+    --muted: #9aa1b2;
+    --accent: #8b7cff;
+    --lane1: #3fb8ff;
+    --lane2: #ff8a4c;
+    --lane3: #4cd99a;
+    --lane4: #ff5c8a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); }
+  .brand img { width: 28px; height: 28px; border-radius: 6px; }
+  nav .links { display: flex; gap: 22px; font-size: 15px; }
+  nav .links a { color: var(--muted); }
+
+  header.hero { padding: 64px 0 40px; text-align: center; }
+  .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.1; margin: 0 0 18px; letter-spacing: -0.02em; }
+  .hero h1 span {
+    background: linear-gradient(90deg, var(--lane1), var(--accent), var(--lane4));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero p { color: var(--muted); font-size: 19px; max-width: 640px; margin: 0 auto 30px; }
+  .cta { display: inline-flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .btn {
+    display: inline-block;
+    padding: 11px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    border: 1px solid var(--line);
+    color: var(--text);
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:hover { text-decoration: none; filter: brightness(1.1); }
+
+  /* Pills as the graph draws them: a branch filled, a tag outlined */
+  .pills { display: flex; gap: 8px; justify-content: center; margin: 26px 0 0; flex-wrap: wrap; }
+  .pill { font-size: 12px; padding: 1px 9px; border-radius: 10px; color: #10131a; font-weight: 600; }
+  .pill.tag { background: none; border: 1px solid currentColor; }
+
+  .shot {
+    position: relative;
+    margin: 48px auto 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--panel);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+    aspect-ratio: 16 / 9;
+  }
+  .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+  .shot .placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  section { padding: 80px 0 0; }
+  section h2 { font-size: 30px; margin: 0 0 8px; letter-spacing: -0.01em; }
+  section .lead { color: var(--muted); margin: 0 0 32px; max-width: 680px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+  .card h3 i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .feature { display: grid; grid-template-columns: 1fr 1.4fr; gap: 40px; align-items: center; margin-bottom: 64px; }
+  .feature.flip { grid-template-columns: 1.4fr 1fr; }
+  .feature.flip .text { order: 2; }
+  .feature .shot { margin: 0; aspect-ratio: 4 / 3; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4); }
+  .feature h3 { font-size: 22px; margin: 0 0 10px; }
+  .feature ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  .feature li { margin: 4px 0; }
+
+  .install { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 32px; }
+  .install ol { margin: 0; padding-left: 20px; color: var(--muted); }
+  .install li { margin: 6px 0; }
+  code { font-family: ui-monospace, Consolas, monospace; background: #0b0d12; border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; color: var(--text); font-size: 14px; }
+
+  footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  @media (max-width: 800px) {
+    .feature, .feature.flip { grid-template-columns: 1fr; }
+    .feature.flip .text { order: 0; }
+    nav .links { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><img src="icon.png" alt="">Git Weave</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#tour">Tour</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/lxtzfr/vscode-git-weave">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <h1>Source Control and a commit graph,<br><span>woven together</span></h1>
+    <p>A VS Code extension in the spirit of WebStorm and GitKraken: several repositories side by side, branches, worktrees and stashes one click away.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Install</a>
+      <a class="btn" href="https://github.com/lxtzfr/vscode-git-weave">View on GitHub</a>
+    </div>
+    <div class="pills">
+      <span class="pill" style="background: var(--lane1)">main</span>
+      <span class="pill" style="background: var(--lane2)">feature/search</span>
+      <span class="pill tag" style="color: var(--lane3)">v1.1.0</span>
+      <span class="pill" style="background: var(--lane4)">hotfix/login-timeout</span>
+    </div>
+    <div class="shot">
+      <div class="placeholder">screenshots/overview.png</div>
+      <img src="screenshots/overview.png" alt="Git Weave: the sidebar and the commit graph in VS Code" onerror="this.remove()">
+    </div>
+  </header>
+
+  <section id="features">
+    <h2>Everything Git, in one place</h2>
+    <p class="lead">No staging area to think about, no hunting for the right repository: what you work on is in the sidebar, its history in the graph.</p>
+    <div class="grid">
+      <div class="card"><h3><i style="background: var(--lane1)"></i>Several repositories</h3><p>Check the repositories to show: their changes, branches and history together, each with its own color.</p></div>
+      <div class="card"><h3><i style="background: var(--lane2)"></i>Commit graph</h3><p>Colored lanes, branch and tag pills, unpushed commits dashed. Select commits to see their files and diffs.</p></div>
+      <div class="card"><h3><i style="background: var(--lane3)"></i>Changes, as in WebStorm</h3><p>A checkbox per file, folder and repository; the checked files committed in one go, one commit per repository.</p></div>
+      <div class="card"><h3><i style="background: var(--lane4)"></i>Worktrees and stashes</h3><p>Other worktrees' changes listed with yours, stashes shown in the graph, all their actions on hover.</p></div>
+      <div class="card"><h3><i style="background: var(--accent)"></i>Ahead / behind at a glance</h3><p>↑ / ↓ on every branch, a mark on the branches not merged into the default branch yet.</p></div>
+      <div class="card"><h3><i style="background: var(--muted)"></i>Nested repositories</h3><p>Opened automatically, several folder levels deep, without touching a setting.</p></div>
+    </div>
+  </section>
+
+  <section id="tour">
+    <h2>A quick tour</h2>
+    <p class="lead">Screenshots taken on a demo workspace: two repositories, merged and open branches, a worktree, a stash.</p>
+
+    <div class="feature">
+      <div class="text">
+        <h3>The sidebar</h3>
+        <ul>
+          <li>Repository checkboxes: show one or several together</li>
+          <li>Changes with checkboxes, diff on click, discard</li>
+          <li>Local and remote branches, worktrees, stashes, tags</li>
+        </ul>
+      </div>
+      <div class="shot"><div class="placeholder">screenshots/sidebar.png</div><img src="screenshots/sidebar.png" alt="The Git Weave sidebar" onerror="this.remove()"></div>
+    </div>
+
+    <div class="feature flip">
+      <div class="text">
+        <h3>The graph</h3>
+        <ul>
+          <li>In an editor tab, toggled from the status bar</li>
+          <li>Branch pills filled, tags outlined, the current branch bold</li>
+          <li>One or several commits selected: their files and details on the right</li>
+        </ul>
+      </div>
+      <div class="shot"><div class="placeholder">screenshots/graph.png</div><img src="screenshots/graph.png" alt="The Git Weave commit graph" onerror="this.remove()"></div>
+    </div>
+
+    <div class="feature">
+      <div class="text">
+        <h3>Several repositories at once</h3>
+        <ul>
+          <li>Histories merged by date, a color stripe per repository</li>
+          <li>Each row's menu acts on its own repository</li>
+        </ul>
+      </div>
+      <div class="shot"><div class="placeholder">screenshots/multi-repo.png</div><img src="screenshots/multi-repo.png" alt="Two repositories in one graph" onerror="this.remove()"></div>
+    </div>
+
+    <div class="feature flip">
+      <div class="text">
+        <h3>Worktrees and stashes</h3>
+        <ul>
+          <li>Another worktree's changes listed under its repository</li>
+          <li>A stash clicked: its files shown in the graph</li>
+        </ul>
+      </div>
+      <div class="shot"><div class="placeholder">screenshots/worktrees.png</div><img src="screenshots/worktrees.png" alt="Worktrees and stashes" onerror="this.remove()"></div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="install">
+      <h2>Install</h2>
+      <ol>
+        <li>In VS Code, open the Extensions view and search <code>Git Weave</code>,</li>
+        <li>or download a <code>.vsix</code> from the <a href="https://github.com/lxtzfr/vscode-git-weave/releases">releases</a> and run <b>Install from VSIX…</b></li>
+        <li>Click <b>Git Weave</b> in the activity bar, then the <b>Git Weave</b> status bar button for the graph.</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    <span>Git Weave · MIT license</span>
+    <a href="https://github.com/lxtzfr/vscode-git-weave">github.com/lxtzfr/vscode-git-weave</a>
+  </footer>
+</div>
+</body>
+</html>
