@@ -221,7 +221,7 @@
     for (const pill of row.refs) {
       const kind = pill.kind === 'tag' ? 'tag' : pill.local ? 'local' : 'remote';
       const p = el('span', `label ${kind}${pill.current ? ' current' : ''}`);
-      p.style.background = color(row.graph.color); // the commit's color: its pills, its line and the sidebar's icons agree
+      p.style.setProperty('--pill', color(row.graph.color)); // the commit's color: its pills, its line and the sidebar's icons agree
       p.append(codicon(pill.kind === 'tag' ? 'tag' : 'git-branch'), el('span', 'name', pill.name));
       if (pill.kind === 'branch') {
         if (pill.local) p.append(codicon('device-desktop'));

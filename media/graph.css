@@ -224,8 +224,21 @@ body {
   padding: 0 4px;
   border-radius: 10px;
   font-size: 11px;
+  background: var(--pill);
   color: var(--vscode-scmGraph-historyItemHoverLabelForeground);
   cursor: pointer; /* a click selects its commit, again deselects */
+}
+
+/* Only a branch name is filled: a tag is outlined, so branches stand out on a busy row. */
+.label.tag {
+  background: none;
+  border: 1px solid var(--pill);
+  color: var(--pill);
+}
+
+.row.selected .label.tag {
+  border-color: currentColor;
+  color: inherit;
 }
 
 .label.current .name {
