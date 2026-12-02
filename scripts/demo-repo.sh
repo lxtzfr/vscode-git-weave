@@ -94,9 +94,10 @@ git clone -q "$TARGET/remotes/weave-app.git" "$TARGET/remotes/other-clone"
 rm -rf "$TARGET/remotes/other-clone"
 git fetch -q origin
 
-# A worktree on its own branch, with a change of its own.
-git worktree add -q -b hotfix/login-timeout "$TARGET/workspace/weave-app-hotfix" v1.0.0
-printf '%s\n' "// timeout 30s" >>"$TARGET/workspace/weave-app-hotfix/src/login.js"
+# A worktree on its own branch, with a change of its own; outside workspace/, else VS Code opens it as a third
+# repository and the graph shows every commit twice.
+git worktree add -q -b hotfix/login-timeout "$TARGET/worktrees/weave-app-hotfix" v1.0.0
+printf '%s\n' "// timeout 30s" >>"$TARGET/worktrees/weave-app-hotfix/src/login.js"
 
 # A stash, then working changes in progress (on feature/search).
 git switch -q feature/search
