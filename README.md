@@ -4,6 +4,10 @@ A VS Code extension that puts Source Control and a commit graph side by side, in
 GitKraken: several repositories shown together, branches, worktrees and stashes one click away. Plain
 JavaScript, no build step.
 
+![Git Weave: the sidebar, a file and its commit's diff, the graph](https://gitweave.lxtz.fr/screenshots/overview.png)
+
+More screenshots on [gitweave.lxtz.fr](https://gitweave.lxtz.fr).
+
 ## Features
 
 - **Nested repositories** opened automatically, at least two folder levels deep (more with
@@ -22,7 +26,10 @@ JavaScript, no build step.
     `main` / `master`); a squash or rebase merge counts as not merged.
 - **Graph** in an editor tab (the **Git Weave** status bar button toggles it):
   - colored lanes, branch pills filled and tag pills outlined, the checked repositories merged by date;
-  - one or several commits selected: their files and foldable details on the right, diffs open in the first editor group.
+  - one or several commits selected (Ctrl / Shift+click): their files and foldable details on the right, a file's
+    diff opened beside the first editor group;
+  - refreshed on its own, with the sidebar: on every repository change, on refs changed on disk (a commit in another
+    worktree, a fetch in a terminal) and when the window gets the focus back.
 - **Window title** (opt-in, `gitWeave.windowTitle.enabled`): the workspace name for a `.code-workspace`, else the
   git remote path.
 
@@ -33,6 +40,13 @@ From the Extensions view: search **Git Weave**, or **Install from VSIX…** with
 ## Logs
 
 **Output** panel, channel **Git Weave**.
+
+## Development
+
+- **Run Extension** (F5) opens a window with this checkout's extension.
+- `scripts/demo-repo.sh`: a demo workspace to test on (`../../git-weave-demo`: two repositories, branches, tags, a
+  stash, a worktree, changes in progress); `scripts/demo-clear.sh` deletes it.
+- The showcase page and its screenshots live on the `gh-pages` branch: `tools/screenshots.sh` there takes them again.
 
 ## License
 
