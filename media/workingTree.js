@@ -1,4 +1,4 @@
-// Uncommitted changes of the sidebar view (sidebar.js), as WebStorm's commit window (no staging area): the
+// Uncommitted changes of the sidebar view (sidebar.js), as an IDE's commit window (no staging area): the
 // conflicts, then Changes with a checkbox per file, folder, repository and section: the checked files are what
 // Commit commits. One row per file (a list or a folder tree, toggled by the section's button), the other worktrees'
 // changes after the repositories', and the commit box closing the section.

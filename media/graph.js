@@ -8,13 +8,13 @@
   // Native SCM graph metrics (scmHistory.ts)
   const ROW_H = 22;
   const LANE_W = 11;
-  // GitKraken-like round turns: a quarter circle over the whole half row (native uses 5px elbows).
+  // Round turns: a quarter circle over the whole half row (native uses 5px elbows).
   const CURVE_R = ROW_H / 2;
   const NODE_R = 4;
   const OVERSCAN = 15;
   const SIDE_WIDTH = 480; // right pane, until the user drags its splitter
 
-  // Repository: only when several are shown (WebStorm's root column), a color per repository.
+  // Repository: only when several are shown (a root column), a color per repository.
   const COLUMNS = [
     { id: 'repo', title: 'Repository', width: 110, multi: true },
     { id: 'refs', title: 'Branch / Tag', width: 200 },
@@ -304,7 +304,7 @@
     return svgEl('path', { d, style: { stroke: color(c) }, ...(classes && { class: classes }) });
   }
 
-  // Click: select one; Ctrl/Cmd+click: toggle; Shift+click: range from the anchor (WebStorm / VS Code lists).
+  // Click: select one; Ctrl/Cmd+click: toggle; Shift+click: range from the anchor (as VS Code lists).
   function onClick(e, index) {
     const hash = rows[index].id;
     state.cursor = e.shiftKey ? index : undefined;

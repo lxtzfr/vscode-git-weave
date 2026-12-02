@@ -86,7 +86,7 @@ async function findWorktree(repo, worktreePath) {
   return wt;
 }
 
-// The sidebar's Commit button (WebStorm's commit): one message, one commit per checkout with checked files.
+// The sidebar's Commit button: one message, one commit per checkout with checked files.
 // targets: [{ repo, path: the checkout, paths: its checked files }]. Returns whether everything was committed.
 async function commitFiles(targets, message) {
   if (!message.trim()) {

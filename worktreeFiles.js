@@ -88,7 +88,7 @@ async function discardWorktreeFiles(worktreePath, paths) {
   return files.length;
 }
 
-// Commits these files as they are on disk, and nothing else: what another session staged stays staged (WebStorm's
+// Commits these files as they are on disk, and nothing else: what another session staged stays staged (an IDE's
 // commit). git refuses a partial commit during a merge: then every change has to be checked.
 async function commitWorktreeFiles(worktreePath, message, paths) {
   const changes = await loadWorktreeChanges(worktreePath);

@@ -81,7 +81,7 @@
     renderTree();
   }
 
-  // The selector: a summary row with the checkbox of them all, opened into one checkbox per repository (WebStorm's
+  // The selector: a summary row with the checkbox of them all, opened into one checkbox per repository (a
   // root filter), the checkboxes of Changes: ticked when every one is, mixed when some are. None checked: none shown.
   function renderRepos() {
     const shown = data.repos.filter((r) => r.checked);

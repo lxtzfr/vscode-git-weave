@@ -14,7 +14,7 @@ function mergeFiles(repo) {
   });
 }
 
-// The repository's uncommitted changes as the sidebar shows them (WebStorm: no staging area): the conflicts, then
+// The repository's uncommitted changes as the sidebar shows them (no staging area): the conflicts, then
 // one HEAD ↔ working tree entry per file, staged or not, in commitFiles.js's file shape. `wip`: this checkout's own
 // files, editable and discardable to HEAD.
 async function loadChanges(repo) {

@@ -1,4 +1,4 @@
-// Right pane of the graph webview (WebStorm's Git log): the selected commits' files as a folder tree,
+// Right pane of the graph webview (an IDE's Git log): the selected commits' files as a folder tree,
 // then their foldable details. A click on a file opens its diff.
 (function () {
   const { el, codicon, repoColor, actionButton } = window.dom;
@@ -125,7 +125,7 @@
     return [el('div', 'message', body || row.subject), meta];
   }
 
-  // Several commits: one line each, as in WebStorm.
+  // Several commits: one line each.
   function listOf(rows) {
     const list = el('div', 'meta');
     for (const row of rows) {

@@ -38,7 +38,7 @@ function layoutGraph(commits) {
     return c.colorKey ? colorIndexOf(c.colorKey) : newColor();
   };
 
-  // First free lane right of `after` (GitKraken: a branch always leaves its node to the right, so
+  // First free lane right of `after` (a branch always leaves its node to the right, so
   // it always merges back leftwards); -1 for a branch tip, which nothing connects to from above.
   const freeLane = (after) => {
     const i = lanes.findIndex((l, idx) => l === null && idx > after);

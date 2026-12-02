@@ -49,7 +49,7 @@ async function loadCommits(repo, limit, revs) {
 }
 
 // "HEAD -> main, origin/main, origin/HEAD, tag: v1" -> pills, a local branch and its remote copies merged
-// into one pill (GitKraken style): { name, kind: 'branch'|'tag', local, remotes: [remote], current }.
+// into one pill: { name, kind: 'branch'|'tag', local, remotes: [remote], current }.
 function parseRefs(decoration, remoteNames) {
   const pills = new Map();
   const branch = (name) => {

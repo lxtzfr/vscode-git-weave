@@ -1,8 +1,7 @@
 # Git Weave
 
-A VS Code extension that puts Source Control and a commit graph side by side, in the spirit of WebStorm and
-GitKraken: several repositories shown together, branches, worktrees and stashes one click away. Plain
-JavaScript, no build step.
+A VS Code extension that puts Source Control and a commit graph side by side: several repositories shown together,
+branches, worktrees and stashes one click away. Plain JavaScript, no build step.
 
 ![Git Weave: the sidebar, a file and its commit's diff, the graph](https://gitweave.lxtz.fr/screenshots/overview.png)
 
@@ -14,7 +13,7 @@ More screenshots on [gitweave.lxtz.fr](https://gitweave.lxtz.fr).
   `git.repositoryScanMaxDepth`), without changing any setting. Source Control lists them too.
 - **Git Weave** in the activity bar, a webview:
   - repository checkboxes, one on **Repositories** for them all: the checked repositories shown together;
-  - Changes, as in WebStorm (no staging area): a checkbox per file, folder and repository; diff on click, discard;
+  - Changes, without a staging area: a checkbox per file, folder and repository; diff on click, discard;
     other worktrees' changes under **repository (worktree)**;
   - commit box (Ctrl+Enter): the checked files committed with one message, one commit per repository or worktree;
   - Merge Changes: the conflicts, marked as resolved once fixed;

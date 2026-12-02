@@ -2,7 +2,7 @@ body {
   display: flex;
 }
 
-/* Graph on the left, the selected commits' files on the right (WebStorm's Git log) */
+/* Graph on the left, the selected commits' files on the right (an IDE's Git log) */
 #log {
   flex: 1;
   min-width: 0;

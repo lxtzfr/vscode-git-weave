@@ -13,7 +13,7 @@ const branchKey = (root, fullName) => `${root}\n${fullName}`;
 // Repository state and the refs watcher fire in bursts (every file save, a fetch): coalesce into one reload.
 const RELOAD_DELAY_MS = 300;
 
-// The repositories the sidebar and the graph show together (WebStorm's multi-root log): checked in the
+// The repositories the sidebar and the graph show together (a multi-root log): checked in the
 // sidebar (not Source Control's selection: the git API cannot set it). The branches the graph draws: every one, or
 // with the branch filter on those checked.
 // onDidChange: a new selection, or any repository changed.

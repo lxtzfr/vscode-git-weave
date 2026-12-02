@@ -59,7 +59,7 @@ async function filesOf(repo, commit) {
   return parseNameStatus(out).map((f) => withSides(f, commit.parents[0], commit.hash));
 }
 
-// Files of several commits, oldest first (WebStorm's multi-commit changes): one entry per file, from
+// Files of several commits, oldest first (the changes of a multi-commit selection): one entry per file, from
 // its state before the oldest commit touching it to its state after the newest, following renames.
 function combine(perCommit) {
   const byPath = new Map();

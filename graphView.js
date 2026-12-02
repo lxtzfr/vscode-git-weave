@@ -12,7 +12,7 @@ const { webviewOptions, webviewHtml, runWebviewCommand } = require('./webviewHtm
 
 const VIEW_TYPE = 'gitWeave.graph';
 const PAGE_SIZE = 500;
-// WebStorm's Git log in an editor tab (a sidebar or panel view is too cramped): the commit graph of the
+// A Git log in an editor tab (a sidebar or panel view is too cramped): the commit graph of the
 // repositories checked in the sidebar (repoSelection.js), merged by date, the selected commits' files on
 // the right. One instance.
 class GraphPanel {
@@ -31,7 +31,7 @@ class GraphPanel {
     this.disposables = [selection.onDidChange(() => this.load())];
   }
 
-  // Opens in a new editor group below the current editors (WebStorm's Git window), alone when none is open.
+  // Opens in a new editor group below the current editors (an IDE's Git window), alone when none is open.
   async open() {
     if (this.panel) return this.panel.reveal();
     log.info('[graph] open');
