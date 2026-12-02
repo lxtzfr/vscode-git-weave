@@ -110,6 +110,7 @@ body {
 
 .tree-row:hover .action,
 .tree-row.selected .action,
+.tree-row .action.pinned,
 .tree-row .action.busy {
   display: block;
 }

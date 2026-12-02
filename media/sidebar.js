@@ -14,7 +14,8 @@
   const state = Object.assign({ collapsed: ['§tags'], checked: [], selectedKey: undefined, reposOpen: false, filesAsTree: false }, vscode.getState());
   const collapsed = new Set(state.collapsed);
   const checked = new Set(state.checked); // files to commit (workingTree.js)
-  let data; // { repos: [{ root, name, branch, selected }], groups: [{ root, name, refs, worktrees, stashes, changes }] }
+  const branches = new Set(); // branches the graph draws (refs.js branchKey), none: all; kept by the extension
+  let data; // { repos: [{ root, name, branch, checked }], groups: [{ root, name, refs, worktrees, stashes, changes }], branches }
   const post = (msg) => vscode.postMessage(msg);
   const saveState = () => vscode.setState({ ...state, collapsed: [...collapsed], checked: [...checked] });
 
@@ -46,6 +47,13 @@
     collapsed,
     checked,
     changed: () => changed(),
+    branches,
+    // The branch checkboxes, shown only while filtering (the filter button of Local and Remote).
+    filteringBranches: () => data.branchFilter,
+    branchesChanged: () => {
+      post({ type: 'selectBranches', keys: [...branches], on: data.branchFilter });
+      renderTree();
+    },
     // A click on a row: select it and run show (reveal in the graph), or deselect it (and the graph's selection)
     // when it already is. The clicks of a double-click (e.detail > 1) never deselect: the double-click acts on the row.
     toggle: (e, key, show) => {
@@ -65,54 +73,51 @@
 
   function render(msg) {
     data = msg;
+    branches.clear();
+    (msg.branches || []).forEach((k) => branches.add(k));
     workingTree.update(msg.commit, msg.groups);
     saveState();
     renderRepos();
     renderTree();
   }
 
-  // The selector: a summary row, opened into one checkbox per repository (WebStorm's root filter).
+  // The selector: a summary row with the checkbox of them all, opened into one checkbox per repository (WebStorm's
+  // root filter), the checkboxes of Changes: ticked when every one is, mixed when some are. None checked: none shown.
   function renderRepos() {
-    const checked = data.repos.filter((r) => r.selected);
-    // Always named "Repositories", with the checked count ("2/3" when not all are).
-    const count = checked.length === data.repos.length ? `${checked.length}` : `${checked.length}/${data.repos.length}`;
-    reposToggle.replaceChildren(codicon(state.reposOpen ? 'chevron-down' : 'chevron-right'), el('span', 'name', 'Repositories'), el('span', 'description', count));
-    reposToggle.title = checked.map((r) => r.root).join('\n');
+    const shown = data.repos.filter((r) => r.checked);
+    const roots = new Set(shown.map((r) => r.root));
+    const onToggle = () => selectRepos(data.repos.filter((r) => roots.has(r.root)).map((r) => r.root));
+    // Always named "Repositories", with the shown count ("2/3" when not all are).
+    const count = shown.length === data.repos.length ? `${shown.length}` : `${shown.length}/${data.repos.length}`;
+    const all = files.checkbox(data.repos.map((r) => r.root), roots, onToggle);
+    all.title = 'All repositories';
+    reposToggle.replaceChildren(codicon(state.reposOpen ? 'chevron-down' : 'chevron-right'), all, el('span', 'name', 'Repositories'), el('span', 'description', count));
+    reposToggle.title = shown.map((r) => r.root).join('\n');
     reposList.hidden = !state.reposOpen;
-    reposList.replaceChildren(...data.repos.map((repo) => repoRow(repo, checked)));
+    reposList.replaceChildren(...data.repos.map((repo) => repoRow(repo, roots, onToggle)));
   }
 
-  function checkRow(checked, name, description, icon) {
-    const row = el('label', 'tree-row repo-check');
-    const box = el('input');
-    box.type = 'checkbox';
-    box.checked = checked;
+  // A click anywhere on the row toggles its checkbox, as a label would.
+  function checkRow(keys, checked, onToggle, name, description, icon) {
+    const row = el('div', 'tree-row repo-check');
+    const box = files.checkbox(keys, checked, onToggle);
     row.append(box);
     if (icon) row.append(icon);
     row.append(el('span', 'name', name));
     if (description) row.append(el('span', 'description', description));
-    return { row, box };
+    row.addEventListener('click', () => box.click());
+    return row;
   }
 
-  function repoRow(repo, checked) {
-    const { row, box } = checkRow(repo.selected, repo.name, repo.branch, repoIcon(repo.color));
+  function repoRow(repo, roots, onToggle) {
+    const row = checkRow([repo.root], roots, onToggle, repo.name, repo.branch, repoIcon(repo.color));
     row.title = repo.root;
-    box.addEventListener('change', () => {
-      // The last checked one stays checked (the views always show a repository): clicking it selects all.
-      if (!box.checked && checked.length === 1 && repo.selected) return selectRepos(data.repos.map((r) => r.root));
-      const roots = data.repos.filter((r) => (r === repo ? box.checked : r.selected)).map((r) => r.root);
-      selectRepos(roots);
-    });
-    if (data.repos.length > 1) {
-      const only = actionButton('target', 'Only This Repository', () => selectRepos([repo.root]));
-      only.addEventListener('click', (e) => e.preventDefault()); // a click in a label would toggle its checkbox
-      row.append(el('span', 'spacer'), only);
-    }
+    if (data.repos.length > 1) row.append(el('span', 'spacer'), actionButton('target', 'Only This Repository', () => selectRepos([repo.root])));
     return row;
   }
 
   function selectRepos(roots) {
-    data.repos.forEach((r) => (r.selected = roots.includes(r.root)));
+    data.repos.forEach((r) => (r.checked = roots.includes(r.root)));
     renderRepos();
     post({ type: 'selectRepos', roots });
   }
@@ -127,15 +132,20 @@
     const out = [];
     workingTree.sections(out, bySection);
     const refName = (ref) => ref.name;
-    bySection(out, '§local', 'Local', (g) => g.refs.local, (o, g, key, depth) => named(o, key, g.refs.local, refName, refs.row, depth), {
+    // The branch filter's checkboxes on the section, repository and folder rows too, as Changes: all their branches.
+    bySection(out, '§local', 'Local', (g) => g.refs.local, (o, g, key, depth) => named(o, key, g.refs.local, refName, refs.row, depth, addBranchBox), {
       noCount: true,
-      actions: [refs.fetchButton(api, {})],
+      actions: [refs.fetchButton(api, {}), filterButton()], // last: a pinned filter keeps its place when the others appear on hover
       rowActions: (g) => [refs.fetchButton(api, { root: g.root })],
+      decorate: (row, g) => addBranchBox(row, g.refs.local),
+      decorateSection: (row) => addBranchBox(row, data.groups.flatMap((g) => g.refs.local)),
     });
     bySection(out, '§remote', 'Remote', (g) => g.refs.remote, remotes, {
       noCount: true,
-      actions: [refs.fetchButton(api, {})],
+      actions: [refs.fetchButton(api, {}), filterButton()], // last: a pinned filter keeps its place when the others appear on hover
       rowActions: (g) => [refs.fetchButton(api, { root: g.root })],
+      decorate: (row, g) => addBranchBox(row, g.refs.remote),
+      decorateSection: (row) => addBranchBox(row, data.groups.flatMap((g) => g.refs.remote)),
     });
     const createWorktree = actionButton('add', 'Create Worktree…', () => api.command('gitWeave.worktrees.create', {}));
     bySection(out, '§worktrees', 'Worktrees', (g) => g.worktrees, (o, g, key, depth) => flat(o, g.worktrees, worktrees.row, depth), { actions: [createWorktree] });
@@ -185,15 +195,43 @@
       const mine = remote.filter((r) => (r.remote || '') === name);
       const nameOf = (ref) => (name ? ref.name.substring(name.length + 1) : ref.name);
       const sub = `${key}/${name}`;
-      out.push(tree.folderRow({ label: name || '(no remote)', path: sub, depth }, collapsed, changed, ['cloud', 'cloud']));
-      if (!collapsed.has(sub)) named(out, sub, mine, nameOf, refs.row, depth + 1);
+      const row = tree.folderRow({ label: name || '(no remote)', path: sub, depth }, collapsed, changed, ['cloud', 'cloud']);
+      addBranchBox(row, mine);
+      out.push(row);
+      if (!collapsed.has(sub)) named(out, sub, mine, nameOf, refs.row, depth + 1, addBranchBox);
     }
   }
 
-  // Slash-named items as a folder tree.
-  function named(out, key, items, nameOf, rowOf, depth) {
+  // After the row's chevron, as Changes' folders: ticked when all of `list` is drawn, mixed when some are.
+  function addBranchBox(row, list) {
+    if (data.branchFilter) row.firstChild.after(files.checkbox(list.map(refs.branchKey), branches, api.branchesChanged));
+  }
+
+  // The branch filter on (its checkboxes shown, the graph draws the checked branches: none checked, an empty graph)
+  // or off (every branch drawn, the checked ones kept for the next time). Turned on with none kept: all checked, the
+  // graph unchanged. Filled and always visible while on.
+  function filterButton() {
+    const on = data.branchFilter;
+    const button = actionButton(on ? 'filter-filled' : 'filter', on ? 'Stop Filtering: Show Every Branch' : 'Filter the Graph by Branch', () => {
+      data.branchFilter = !on;
+      if (!on && !branches.size) data.groups.forEach((g) => [...g.refs.local, ...g.refs.remote].forEach((ref) => branches.add(refs.branchKey(ref))));
+      api.branchesChanged();
+    });
+    if (on) button.classList.add('pinned');
+    return button;
+  }
+
+  // Slash-named items as a folder tree; decorateFolder(row, items under it).
+  function named(out, key, items, nameOf, rowOf, depth, decorateFolder) {
     for (const row of tree.flatten(tree.build(items, nameOf), collapsed, nameOf, depth, key)) {
-      out.push(row.folder ? tree.folderRow({ ...row, count: undefined }, collapsed, changed) : rowOf(row.item, row.depth, api, nameOf));
+      if (!row.folder) {
+        out.push(rowOf(row.item, row.depth, api, nameOf));
+        continue;
+      }
+      const folder = tree.folderRow({ ...row, count: undefined }, collapsed, changed);
+      const rel = `${row.path.substring(key.length + 1)}/`;
+      if (decorateFolder) decorateFolder(folder, items.filter((item) => nameOf(item).startsWith(rel)));
+      out.push(folder);
     }
   }
 

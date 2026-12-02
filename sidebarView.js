@@ -65,9 +65,9 @@ class SidebarView {
 
   async load() {
     if (!this.view || !this.view.visible) return;
-    const selected = this.selection.repos();
-    if (!selected.length) return this.post({ type: 'empty', message: 'No git repository open.' });
-    const names = selected.map(repoName).join(', ');
+    if (!this.selection.git.repositories.length) return this.post({ type: 'empty', message: 'No git repository open.' });
+    const selected = this.selection.repos(); // none checked: the selector alone, to check one again
+    const names = selected.map(repoName).join(', ') || 'no repository';
     const id = ++this.loadId;
     try {
       const groups = await Promise.all(selected.map((repo) => this.loadRepo(repo)));
@@ -75,18 +75,18 @@ class SidebarView {
       listChangedWorktrees(groups);
       log.info(`[sidebar] ${names}: ${groups.map((g) => `${g.name} ${g.refs.local.length} local, ${g.worktrees.length} worktrees, ${g.stashes.length} stashes`).join('; ')}`);
       // By root: the git API returns new repository objects on every `repositories` read.
-      const selectedRoots = new Set(selected.map((r) => r.rootUri.fsPath));
+      const checkedRoots = new Set(this.selection.checkedRoots());
       const repos = sortedRepositories(this.selection.git).map((r, color) => ({
         root: r.rootUri.fsPath,
         color,
         name: repoName(r),
         branch: r.state.HEAD && r.state.HEAD.name,
-        selected: selectedRoots.has(r.rootUri.fsPath),
+        checked: checkedRoots.has(r.rootUri.fsPath),
       }));
       // The draft is the first repository's input box; a single repository's branch goes in the placeholder.
       const [first] = selected;
-      const commit = { message: first.inputBox.value, branch: selected.length === 1 ? groups[0].changes.branch : undefined };
-      this.post({ type: 'refs', repos, groups, commit });
+      const commit = { message: first ? first.inputBox.value : '', branch: selected.length === 1 ? groups[0].changes.branch : undefined };
+      this.post({ type: 'refs', repos, groups, commit, branches: this.selection.checkedBranches(), branchFilter: this.selection.branchFilterOn() });
     } catch (err) {
       if (id !== this.loadId) return;
       log.error(`[sidebar] ${names}: load failed:`, err);
@@ -115,6 +115,8 @@ class SidebarView {
         return this.load();
       case 'selectRepos':
         return this.selection.set(msg.roots);
+      case 'selectBranches':
+        return this.selection.setBranches(msg.keys, msg.on);
       case 'reveal':
         return this.graph.show({ type: 'reveal', root: msg.root, hash: msg.hash, branch: msg.branch });
       case 'deselect':

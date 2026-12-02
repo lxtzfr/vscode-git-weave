@@ -12,15 +12,31 @@ const WIP = '*';
 const LOG_REFS = ['--branches', '--remotes', '--tags', 'HEAD'];
 const logRevs = (others) => [...LOG_REFS, ...others.map((wt) => wt.commit)];
 
+// The branches checked in the sidebar that still exist (a deleted one would fail git log).
+async function existingRefs(repo, refs) {
+  if (!refs.length) return [];
+  return (await runGit(repo, ['for-each-ref', '--format=%(refname)', ...refs])).split('\n').filter(Boolean);
+}
+
+// What git log walks: every ref (branches undefined: no filter), else the checked branches only, with the worktrees
+// on one of them; none checked: nothing.
+async function graphRevs(repo, others, branches) {
+  if (!branches) return { revs: logRevs(others), others };
+  const refs = await existingRefs(repo, branches);
+  const shown = others.filter((wt) => wt.branch && refs.includes(`refs/heads/${wt.branch}`));
+  return { revs: [...refs, ...shown.map((wt) => wt.commit)], others: shown, filtered: true };
+}
+
 // The repository's other worktrees with a commit (worktrees.js), their changes included. Not those shown as a
 // repository of their own (roots): their WIP row is that repository's.
 async function otherWorktrees(repo, roots = []) {
   return (await loadWorktrees(repo)).filter((wt) => !wt.current && wt.commit && wt.state !== 'missing' && !roots.some((r) => samePath(r, wt.path)));
 }
 
-async function loadCommits(repo, limit, others) {
+async function loadCommits(repo, limit, revs) {
+  if (!revs.length) return { commits: [], hasMore: false }; // git log without a rev would walk HEAD
   const format = `${RECORD}%H${FIELD}%P${FIELD}%an${FIELD}%ae${FIELD}%at${FIELD}%D${FIELD}%s`;
-  const out = await runGit(repo, ['log', ...logRevs(others), '--date-order', `-n${limit + 1}`, `--format=${format}`]);
+  const out = await runGit(repo, ['log', ...revs, '--date-order', `-n${limit + 1}`, `--format=${format}`]);
   const commits = out
     .split(RECORD)
     .filter((r) => r.trim())
@@ -119,17 +135,18 @@ const uncommitted = (n) => `${n} uncommitted change${n > 1 ? 's' : ''}`;
 // One repository's rows, newest first: commit fields, ref pills, plus a WIP row on top of HEAD when
 // the working tree has changes, and one on top of each other worktree's HEAD with changes (read-only:
 // worktreeFiles.js). Hashes become row ids, for the layout to keep repositories apart.
-async function repoRows(repo, limit, roots) {
+async function repoRows(repo, limit, roots, branches) {
   const root = repo.rootUri.fsPath;
-  const others = await otherWorktrees(repo, roots);
-  const [{ commits, hasMore }, unpushed, trunk] = await Promise.all([loadCommits(repo, limit, others), unpushedHashes(repo), trunkHashes(repo)]);
+  const { revs, others, filtered } = await graphRevs(repo, await otherWorktrees(repo, roots), branches);
+  const [{ commits, hasMore }, unpushed, trunk] = await Promise.all([loadCommits(repo, limit, revs), unpushedHashes(repo), trunkHashes(repo)]);
   const head = repo.state.HEAD && repo.state.HEAD.commit;
+  const headShown = !filtered || commits.some((c) => c.hash === head);
   for (const wt of others.filter((w) => w.changes.length)) {
     const subject = `${wt.name}: ${uncommitted(wt.changes.length)}`;
     commits.unshift({ hash: `${WIP}${wt.path}`, parents: [wt.commit], subject, refs: '', wip: true, worktree: wt.path, worktreeName: wt.name, branch: wt.branch, time: Infinity });
   }
   const changes = repo.state.workingTreeChanges.length + repo.state.indexChanges.length + repo.state.mergeChanges.length;
-  if (changes && head) {
+  if (changes && head && headShown) {
     commits.unshift({ hash: WIP, parents: [head], subject: uncommitted(changes), refs: '', wip: true, branch: repo.state.HEAD.name, time: Infinity });
   }
   const remoteNames = (repo.state.remotes || []).map((r) => r.name);
@@ -165,9 +182,10 @@ function mergeByTime(lists, limit) {
 }
 
 // The graph of the selected repositories: newest `limit` rows of all of them, each with its layout.
-async function loadGraph(repos, limit) {
+// branchesOf(repo): the full names of the branches to draw, undefined for all.
+async function loadGraph(repos, limit, branchesOf) {
   const roots = repos.map((r) => r.rootUri.fsPath);
-  const loaded = await Promise.all(repos.map((repo) => repoRows(repo, limit, roots)));
+  const loaded = await Promise.all(repos.map((repo) => repoRows(repo, limit, roots, branchesOf(repo))));
   const { rows, cut } = mergeByTime(loaded.map((l) => l.rows), limit);
   // colorKey: a branch's commit has its own color; a tag keeps its branch's lane color.
   const layout = layoutGraph(rows.map((r) => ({ hash: r.id, parents: r.parents.map((p) => rowId(r.root, p)), wip: r.wip, worktree: r.worktree, head: r.head, unpushed: r.unpushed, colorKey: r.refs.some((p) => p.kind === 'branch') && !r.wip ? r.hash : undefined, repo: r.root, trunk: r.trunk ? r.root : undefined })));
@@ -178,8 +196,10 @@ async function loadGraph(repos, limit) {
 }
 
 // Row index of a commit in its repository's graph order (without the WIP rows), -1 when no ref reaches it.
-async function positionOf(repo, hash) {
-  const out = await runGit(repo, ['log', ...logRevs(await otherWorktrees(repo)), '--date-order', '--format=%H']);
+async function positionOf(repo, hash, branches) {
+  const { revs } = await graphRevs(repo, await otherWorktrees(repo), branches);
+  if (!revs.length) return -1;
+  const out = await runGit(repo, ['log', ...revs, '--date-order', '--format=%H']);
   return out.split('\n').indexOf(hash);
 }
 

@@ -40,7 +40,6 @@ body {
   padding-left: 24px;
 }
 
-.repo-check input,
 .tree-row input.check {
   flex: none;
   margin: 0 4px 0 0;

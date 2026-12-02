@@ -1,15 +1,21 @@
 const vscode = require('vscode');
 const { log } = require('./logger');
-const { getFocusedRepository, repoName, sortedRepositories, onRepositoriesChange } = require('./gitRepos');
+const { repoName, sortedRepositories, onRepositoriesChange } = require('./gitRepos');
 const { watchGitDirs } = require('./gitWatch');
 
-// workspaceState key: roots of the repositories checked in the sidebar's selector
-const REPOS_KEY = 'gitWeave.repos';
+// workspaceState keys: roots of the repositories checked in the sidebar's selector (never set: all of them), the
+// branches checked there (branchKey, as media/refs.js) and whether that branch filter is on. None checked: none shown.
+// Not 'gitWeave.repos': an empty list there meant all of them.
+const REPOS_KEY = 'gitWeave.checkedRepos';
+const BRANCHES_KEY = 'gitWeave.branches';
+const BRANCH_FILTER_KEY = 'gitWeave.branchFilter';
+const branchKey = (root, fullName) => `${root}\n${fullName}`;
 // Repository state and the refs watcher fire in bursts (every file save, a fetch): coalesce into one reload.
 const RELOAD_DELAY_MS = 300;
 
 // The repositories the sidebar and the graph show together (WebStorm's multi-root log): checked in the
-// sidebar, not Source Control's selection (the git API cannot set that one), which is the fallback.
+// sidebar (not Source Control's selection: the git API cannot set it). The branches the graph draws: every one, or
+// with the branch filter on those checked.
 // onDidChange: a new selection, or any repository changed.
 class RepoSelection {
   constructor(context, git) {
@@ -32,13 +38,37 @@ class RepoSelection {
     ];
   }
 
-  // Selected repositories, in the selector's order.
+  // Checked repositories, in the selector's order; none checked: none.
   repos() {
-    const roots = this.context.workspaceState.get(REPOS_KEY) || [];
-    const repos = sortedRepositories(this.git).filter((r) => roots.includes(r.rootUri.fsPath));
-    if (repos.length) return repos;
-    const focused = getFocusedRepository(this.git);
-    return focused ? [focused] : [];
+    const roots = this.checkedRoots();
+    return sortedRepositories(this.git).filter((r) => roots.includes(r.rootUri.fsPath));
+  }
+
+  checkedRoots() {
+    return this.context.workspaceState.get(REPOS_KEY) || this.git.repositories.map((r) => r.rootUri.fsPath);
+  }
+
+  // Full names (refs/heads/x, refs/remotes/origin/x) of a repository's branches to draw, none checked none drawn;
+  // undefined while the filter is off: all of them (the checked ones kept for the next time it is on).
+  branchesOf(repo) {
+    if (!this.branchFilterOn()) return undefined;
+    const prefix = branchKey(repo.rootUri.fsPath, '');
+    return this.checkedBranches().filter((k) => k.startsWith(prefix)).map((k) => k.substring(prefix.length));
+  }
+
+  checkedBranches() {
+    return this.context.workspaceState.get(BRANCHES_KEY) || [];
+  }
+
+  branchFilterOn() {
+    return !!this.context.workspaceState.get(BRANCH_FILTER_KEY);
+  }
+
+  async setBranches(keys, on) {
+    log.info(`[repos] branch filter ${on ? 'on' : 'off'}, checked: ${keys.length ? keys.map((k) => k.split('\n')[1]).join(', ') : 'none'}`);
+    await this.context.workspaceState.update(BRANCHES_KEY, keys);
+    await this.context.workspaceState.update(BRANCH_FILTER_KEY, on);
+    this.emitter.fire();
   }
 
   // Color index of a repository (dom.js repoColor): its rank among all of them, so it keeps its color
@@ -66,8 +96,7 @@ class RepoSelection {
 
   async set(roots) {
     const known = roots.filter((root) => this.byRoot(root));
-    if (!known.length) return;
-    log.info(`[repos] selected: ${known.map((root) => repoName(this.byRoot(root))).join(', ')}`);
+    log.info(`[repos] checked: ${known.length ? known.map((root) => repoName(this.byRoot(root))).join(', ') : 'none'}`);
     await this.context.workspaceState.update(REPOS_KEY, known);
     this.emitter.fire();
   }

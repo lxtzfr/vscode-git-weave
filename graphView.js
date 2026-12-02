@@ -120,19 +120,20 @@ class GraphPanel {
       this.limit = PAGE_SIZE;
       this.selected = [];
     }
-    if (!repos.length) return this.post({ type: 'empty', message: 'No git repository open.' });
+    if (!repos.length) return this.post({ type: 'empty', message: this.git.repositories.length ? 'No repository checked (Git Weave sidebar, Repositories).' : 'No git repository open.' });
     const names = repos.map(repoName).join(', ');
     const id = ++this.loadId;
     const started = Date.now();
     try {
       // refs: the pills' menus; stashes: drop a shown stash once it is gone.
       const [{ rows, hasMore }, refs, stashes] = await Promise.all([
-        loadGraph(repos, this.limit),
+        loadGraph(repos, this.limit, (repo) => this.selection.branchesOf(repo)),
         Promise.all(repos.map(async (repo) => withRoot(repo, await loadRefs(repo)))),
         Promise.all(repos.map(async (repo) => (await loadStashes(repo)).map((s) => rowId(repo.rootUri.fsPath, s.hash)))),
       ]);
       if (id !== this.loadId) return; // a newer load is running
       log.info(`[graph] ${names}: ${rows.length} rows in ${Date.now() - started} ms${hasMore ? ' (more available)' : ''}`);
+      if (!rows.length && this.selection.branchFilterOn()) return this.post({ type: 'empty', message: 'No branch checked: the branch filter (Local / Remote) shows none.' });
       this.ids = new Set(rows.map((r) => r.id));
       this.hasMore = hasMore;
       this.panel.title = repos.length > 2 ? `Graph: ${repos.length} repositories` : `Graph: ${names}`;
@@ -224,7 +225,7 @@ class GraphPanel {
     const id = rowId(root, hash);
     await this.settled();
     if (!this.ids.has(id)) {
-      const position = await positionOf(repo, hash);
+      const position = await positionOf(repo, hash, this.selection.branchesOf(repo));
       if (position === -1) return log.warn(`[graph] ${hash} is not in the graph's history`);
       this.limit = Math.max(this.limit, Math.ceil((position + 1) / PAGE_SIZE) * PAGE_SIZE);
       for (;;) {

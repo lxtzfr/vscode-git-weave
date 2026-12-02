@@ -11,6 +11,9 @@
     return { webviewSection: section, ref, root: ref.root, isCurrent: !!ref.current };
   }
 
+  // A branch's key in the graph's branch filter, as repoSelection.js branchKey: its root and full ref name.
+  const branchKey = (ref) => `${ref.root}\n${ref.type === RefType.Head ? 'refs/heads/' : 'refs/remotes/'}${ref.name}`;
+
   // A button running a long command: a spinner until it is done (api.run).
   const runButton = (api, icon, title, command, ctx) => actionButton(icon, title, () => api.run(command, ctx), busyKey(command, ctx));
 
@@ -24,6 +27,11 @@
     tree.indent(div, depth, true);
     const icon = ref.type === RefType.Tag ? 'tag' : ref.current ? 'check' : ref.type === RefType.RemoteHead ? 'cloud' : 'git-branch';
     const name = nameOf(ref);
+    if (ref.type !== RefType.Tag && api.filteringBranches()) {
+      const box = window.files.checkbox([branchKey(ref)], api.branches, api.branchesChanged);
+      box.title = 'Show in the graph (none checked: every branch)';
+      div.append(box);
+    }
     const iconEl = codicon(icon);
     const colorCommit = ref.colorCommit || ref.commit; // a tag: its branch's tip
     iconEl.style.color = commitColor(colorCommit, colorCommit === api.headOf(ref.root)); // the graph pill's color
@@ -70,5 +78,5 @@
     return icon;
   }
 
-  window.refs = { row, refContext, fetchButton, unmergedIcon };
+  window.refs = { row, refContext, fetchButton, unmergedIcon, branchKey };
 })();
