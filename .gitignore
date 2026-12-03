@@ -17,10 +17,11 @@ node_modules/
 
 # my-stack:local:start
 # Managed by my-stack (`my-stack update`): do not edit inside this block.
+/.claude/skills/lxtzfr-commit/SKILL.md
+/.claude/skills/lxtzfr-dev-services/SKILL.md
+/.claude/skills/lxtzfr-my-stack/SKILL.md
+/.claude/skills/lxtzfr-sentry/SKILL.md
+/.claude/skills/lxtzfr-slot/SKILL.md
+/.claude/skills/lxtzfr-ticket/SKILL.md
 /claude/my-stack/core/CLAUDE.md
-/claude/my-stack/core/my-stack.md
-/claude/my-stack/core/sentry.md
-/claude/my-stack/core/services.md
-/claude/my-stack/core/tickets.md
-/claude/my-stack/core/worktrees.md
 # my-stack:local:end
