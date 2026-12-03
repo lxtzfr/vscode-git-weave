@@ -1,5 +1,6 @@
 *.vsix
 .vscode*
+!.vscodeignore
 node_modules/
 
 # my-stack:core:.gitignore:start

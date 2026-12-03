@@ -1,0 +1,12 @@
+.vscode/**
+# CI
+.github/**
+# my-stack and Claude files: repo tooling, not part of the extension
+claude/**
+scripts/**
+# The showcase page (GitHub Pages)
+docs/**
+my-stack.json
+pnpm-lock.yaml
+CLAUDE.md
+.gitattributes

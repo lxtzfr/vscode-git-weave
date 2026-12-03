@@ -1,0 +1,50 @@
+# A tag vX.Y.Z (equal to package.json "version") creates a GitHub release with the .vsix attached.
+name: VSIX
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Version
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Tag matches package.json
+        run: |
+          if [ "${GITHUB_REF_NAME}" != "v${{ steps.version.outputs.version }}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} but package.json version ${{ steps.version.outputs.version }}"
+            exit 1
+          fi
+
+      - name: Package
+        run: npx --yes @vscode/vsce@4 package --no-dependencies -o git-weave-${{ steps.version.outputs.version }}.vsix
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Release notes: this version's section of CHANGELOG.md, else generated from the commits
+          touch notes.md
+          if [ -f CHANGELOG.md ]; then
+            awk -v v="${{ steps.version.outputs.version }}" '
+              $0 ~ "^## " v "([^0-9.]|$)" { on = 1; next }
+              on && /^## / { exit }
+              on { print }
+            ' CHANGELOG.md > notes.md
+          fi
+          if [ -s notes.md ]; then notes="--notes-file notes.md"; else notes="--generate-notes"; fi
+          gh release create "${GITHUB_REF_NAME}" git-weave-${{ steps.version.outputs.version }}.vsix \
+            --title "${GITHUB_REF_NAME}" $notes
